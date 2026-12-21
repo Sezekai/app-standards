@@ -47,7 +47,10 @@ $size = (Get-Item $Zip).Length
 $rel = @{ tag_name = "v$Version"; html_url = "http://127.0.0.1:$Port/"; body = "test"; assets = @(@{ name = $zipName; size = $size; digest = "sha256:$hash"; browser_download_url = "http://127.0.0.1:$Port/$zipName" }) }
 [IO.File]::WriteAllText((Join-Path $srv "release.json"), ($rel | ConvertTo-Json -Depth 5))
 $server = Start-Process python -ArgumentList "-m", "http.server", "$Port", "--bind", "127.0.0.1" -WorkingDirectory $srv -PassThru -WindowStyle Hidden
-Start-Sleep 3
+# Wait until the stand-in for GitHub answers (it can take a while to start on a busy runner).
+$up = $false
+for ($i = 0; $i -lt 60 -and -not $up; $i++) { try { Invoke-WebRequest "http://127.0.0.1:$Port/release.json" -UseBasicParsing -TimeoutSec 2 | Out-Null; $up = $true } catch { Start-Sleep 1 } }
+if (-not $up) { Write-Host "FAIL  the local stand-in for GitHub didn't start"; exit 1 }
 
 $data = Join-Path $t "data"
 Set-Item "Env:$DataVar" $data
