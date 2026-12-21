@@ -138,7 +138,7 @@ When an app lets the owner group things, each group may carry a colour: categori
   - **PySide6:** a frameless window with your own three buttons, which still hands the frame's behaviour to Windows (see below).
 - **Windows behaviour stays:** the window snaps to screen edges and corners, maximises when dragged to the top, restores when a maximised window is dragged, offers snap layouts and the system menu, keeps its shadow, and resizes from every edge. A maximised window never covers the taskbar.
   - **Electron and WPF** keep this with the options above.
-  - **Flutter (window_manager, hidden title bar):** keeps snapping and resizing, but a maximised window hangs past the screen by the resize border. Pad the window by that much while maximised (STANDARDS.md, "Fits the screen when maximised").
+  - **Flutter (window_manager, hidden title bar):** keeps snapping and resizing, window_manager already keeps a maximised window on the screen; measure before padding, and keep the buttons in the corner (STANDARDS.md, "Fits the screen when maximised").
   - **PySide6:** keep `WS_THICKFRAME`, `WS_CAPTION` and the maximise box on the window, extend the frame into the client area (DWM margins of −1) for the shadow, answer `WM_NCCALCSIZE` so the whole window is client area (insetting by the resize border when maximised), and answer `WM_NCHITTEST` with the edges and `HTCAPTION` for the draggable part of the strip. Media Toolbox's `shell.py` does this.
 - **Full screen:** hides the strip.
 
