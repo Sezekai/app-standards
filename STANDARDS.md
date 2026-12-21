@@ -1,6 +1,6 @@
 # App standards
 
-Version 1 (November 2026). How every new app behaves, stores its data, is built and is released. Its partner, DESIGN.md, says how the app looks. Each topic lives in only one of the two files; if anything ever seems to disagree, **this file wins**.
+Version 2 (December 2026: updates from inside the app and from Tether). How every new app behaves, stores its data, is built and is released. Its partner, DESIGN.md, says how the app looks. Each topic lives in only one of the two files; if anything ever seems to disagree, **this file wins**.
 
 These standards are for **new apps**, and for existing apps only when the owner decides to bring one in line. Never change an existing app to match these files unless the owner asks for that app.
 
@@ -138,7 +138,7 @@ If a folder's drive isn't connected:
 
 ### GitHub (Default)
 
-- Every app is a **private GitHub repository** under the account `Sezekai`, named after the app.
+- Every app is a GitHub repository under the account `Sezekai`, named after the app. It's **public**, so the app can check its releases for updates without signing in (and Actions builds are free).
 - **GitHub Actions** builds on `windows-latest` on **every push to `main`**. The owner never builds anything.
 - The workflow does, in order:
   1. Install dependencies.
@@ -162,7 +162,17 @@ If a folder's drive isn't connected:
 - **One portable `.exe`** (Electron: electron-builder `portable`; Python: PyInstaller `--onefile`; .NET: single-file self-contained).
 - **A zipped folder** only when big native libraries or start-up speed need it (for example mpv, LibVLC or ONNX). It unpacks to `<App>\App\`.
 - No installer, no admin rights, nothing written to Program Files or the registry.
-- **Updating = replacing the `App` folder (or the .exe).** Nothing else is touched.
+- **Updating happens inside the app** (Updates, below). By hand, it's replacing the `App` folder. Nothing else is touched.
+
+### Updates (Default, existing apps too)
+
+- Every app updates itself, and can be updated from Tether on the phone, the same way: follow **[updates/UPDATES.md](updates/UPDATES.md)** and copy its kit for the app's stack (Flutter, Python, .NET or Electron) unchanged.
+- In short:
+  - The release zip holds `<Name>\App\` with `app-info.json` and `apply-update.ps1`.
+  - The app checks GitHub, asks first, downloads with the full progress display, checks the download, and lets the new release's script swap the `App` folder (putting the old one back if anything fails), then reopens.
+  - `<exe> --quit` closes a running copy properly.
+  - CI tests a real update before publishing.
+- The owner decided this applies to existing apps as well (December 2026), each one when it's next worked on.
 
 ### Bundled tools (Default)
 
@@ -418,5 +428,5 @@ Every app's repo has:
 3. Set up the folder layout (section 3), with the root and data overrides for tests.
 4. Build the window shell from DESIGN.md: title bar, rail, status bar, log drawer, keyboard shortcuts popup, Settings (with Storage and Reset), and Appearance.
 5. Put in the file rules (section 2) and the progress display (section 5) before any feature uses them.
-6. Write the GitHub Actions workflow: tests → build → packaged self-test → numbered release.
+6. Write the GitHub Actions workflow: tests → build → packaged self-test → package with `app-info.json` and `apply-update.ps1` → update test → numbered release (updates/UPDATES.md).
 7. Before handing over, check it in the real app at 1100, 1440 and 1920 wide, and give the owner the release download link.
