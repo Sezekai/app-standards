@@ -30,7 +30,7 @@ An app follows the kit when all six of these are true.
 
 ### 2. `app-info.json` in the App folder
 
-The release workflow writes it. Tether finds it beside the program it launches, and the updater refuses a download without one.
+The release workflow writes it. Tether finds it beside the program it launches, and the updater refuses a download without one. Tether (1.2+) also finds new apps by it: an app folder `<Name>\App\` with an `app-info.json`, beside Tether or your other apps, shows up in Tether's **Found on this PC** list, so a new app only needs to be put in place; it doesn't need adding by hand. `name` is the name it gets.
 
 ```json
 {
