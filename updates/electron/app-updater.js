@@ -158,9 +158,16 @@ class AppUpdater {
   _unpack(zip, version) {
     const out = path.join(this.work, 'unzipped');
     // Windows' Expand-Archive refuses files that would land outside the folder.
+    // PSModulePath is left out: started from PowerShell 7 (a pwsh window, or CI), it points Windows
+    // PowerShell at PowerShell 7's Archive module, whose Expand-Archive fails ("Cannot find an overload
+    // for ExtractToDirectory") but still exits 0. 'Stop' makes any error a failure with its real message.
+    const env = {};
+    for (const [k, v] of Object.entries(process.env)) if (k.toLowerCase() !== 'psmodulepath') env[k] = v;
     const res = spawnSync(this.powershell, ['-NoProfile', '-NonInteractive', '-Command',
-      `Expand-Archive -LiteralPath '${zip.replace(/'/g, "''")}' -DestinationPath '${out.replace(/'/g, "''")}' -Force`], { windowsHide: true });
-    if (res.status !== 0) throw new Error(`the download couldn't be unpacked: ${String(res.stderr || '').trim().slice(0, 300)}`);
+      `$ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath '${zip.replace(/'/g, "''")}' -DestinationPath '${out.replace(/'/g, "''")}' -Force`],
+      { windowsHide: true, env });
+    const err = String(res.stderr || '').trim();
+    if (res.status !== 0 || err) throw new Error(`the download couldn't be unpacked: ${(err || `PowerShell exited with ${res.status}`).slice(0, 300)}`);
     const found = [];
     const walk = (d, depth) => {
       for (const e of fs.readdirSync(d, { withFileTypes: true })) {

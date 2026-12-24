@@ -141,6 +141,7 @@ next start: "Updated to X"; a minute later, tidy up
 | The phone was offered a release whose APK wasn't on it yet (its build had failed and was run again), and pressing Update then failed | Found in Vesper (its 1.7.5 release) | A release without this device's file isn't "newer" yet (kit 1.1). |
 | The new version was put back because the app crashed while exiting: Dart's `exit()` runs the shutdown code of the libraries it loaded | Vesper 1.8.0 CI | The app's own job: in a Flutter app on Windows, end every path (`--quit`, a second start, the test hooks) with `TerminateProcess`, not `exit()` (`WinScreen.terminate` in Vesper). |
 | Electron portable apps run from `%TEMP%`, so "nothing runs from App" looked true while the app was open | — | `processNames` in app-info.json. |
+| Electron's update said "the download has no app-info.json": started from PowerShell 7 (CI's test, or a pwsh window), the app passed on PowerShell 7's module path, so Windows PowerShell's `Expand-Archive` loaded the wrong Archive module, unpacked nothing and still exited 0 | Waifu2x Batch 0.6.0 CI | Electron: the unzip starts Windows PowerShell without `PSModulePath`, with `$ErrorActionPreference = 'Stop'`, and fails on any error output. |
 | Zip entries with `..` could write outside the folder | — | Every updater refuses entries outside its folder, and checks CRCs or the SHA-256. |
 
 ## Kit versions
@@ -168,7 +169,7 @@ An app on an older kit moves up by copying its stack's updater file again. Nothi
 - **`--quit`:** see Docket's `main.dart`. A second start sends `quit` instead of `show` over the loopback socket. With nothing running, it closes its own server and exits.
 - **Test hooks:** see Docket's `main.dart` (`_runUpdateSelftest`).
 
-### Python, PySide6 + PyInstaller (Media Toolbox, Waifu2x Batch, others)
+### Python, PySide6 + PyInstaller (Media Toolbox, Gekko, others)
 
 - Copy [python/app_updater.py](python/app_updater.py). Add `truststore` and `certifi` to requirements. Media Toolbox's `net.py` can then go, because this file includes the same certificate fallback.
 - Run `check()` and `download()` as jobs. Then `install(restart=True)` and quit normally. Run `finish_on_start()` a minute after start-up.
@@ -185,12 +186,13 @@ An app on an older kit moves up by copying its stack's updater file again. Nothi
 - `CheckAsync`, then `DownloadAsync(release, progress, token)`, then `Install(restart: true)` and `Application.Current.Shutdown()`. Run `FinishOnStart()` a minute after start-up.
 - **`--quit`:** the app's single-instance pipe sends "quit", and the running copy calls its normal shutdown.
 
-### Electron (Image Seek, Lens Library)
+### Electron (Waifu2x Batch, Image Seek, Lens Library)
 
 - Copy [electron/app-updater.js](electron/app-updater.js) into the main process. It has no npm dependencies: Node's `https`, plus Windows' own `Expand-Archive` to unzip.
 - Send `status()` to the window over IPC for the progress display.
 - `install({ restart: true, processNames: ['Image Seek'] })`, then `app.quit()`.
 - Put `"processNames": ["<Product Name>"]` in app-info.json: a portable build runs from `%TEMP%`.
+- Or ship electron-builder's unpacked folder (`--win dir`, `dist/win-unpacked`) as `App\`, as Waifu2x Batch does: it runs from `App\`, starts faster, and needs no `processNames`.
 - **`--quit`:** in the `second-instance` handler, if the arguments include `--quit`, call `app.quit()`. The second instance itself exits because it didn't get the lock.
 
 ## CI steps (GitHub Actions, windows-latest)
