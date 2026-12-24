@@ -85,6 +85,7 @@ The release workflow writes it. Tether finds it beside the program it launches, 
 - **Ask before downloading:** show the version, size and the first lines of the release notes (STANDARDS.md "Nothing downloaded without asking").
 - **Progress:** the full display, run as a job in the app's queue so the status bar shows it too. There's always a Stop.
 - **Before quitting to install,** let running jobs finish or stop them the normal way, then quit normally so everything is saved.
+- **Quit only if the install started.** If it fails (the kit throws, or returns false in Dart), show its message and keep the app open, with the update still ready to try again. Never quit first and install afterwards. For "When I quit", install on the way out, and log the error if it fails.
 - **Report on the next start:**
   - "Updated to X" when this version is newer than the last one that ran (store `lastVersion` in settings).
   - The script's message if `.update\result.json` says it failed.
@@ -143,13 +144,14 @@ next start: "Updated to X"; a minute later, tidy up
 | Electron portable apps run from `%TEMP%`, so "nothing runs from App" looked true while the app was open | — | `processNames` in app-info.json. |
 | Electron's update said "the download has no app-info.json": started from PowerShell 7 (CI's test, or a pwsh window), the app passed on PowerShell 7's module path, so Windows PowerShell's `Expand-Archive` loaded the wrong Archive module, unpacked nothing and still exited 0 | Waifu2x Batch 0.6.0 CI | Electron: the unzip starts Windows PowerShell without `PSModulePath`, with `$ErrorActionPreference = 'Stop'`, and fails on any error output (kit 1.2). |
 | Electron's install never ran the swap script: Node's `detached: true` starts PowerShell with no console (the same silent failure as Dart's detached mode), and a child that isn't detached is killed with the app by libuv's job object | Waifu2x Batch 0.6.0 CI | Electron: a short PowerShell, started normally with a hidden console, launches the script with `Start-Process`, which outlives the app (kit 1.2). |
+| A failed install would still have closed the app, so the owner lost their place and got no update, and the reason was only in the log | Batch Image Merger 1.5.0 (review) | Every stack: quit only after the install started. On a failure, show the message and stay open (kit 1.2, guidance only). |
 | Zip entries with `..` could write outside the folder | — | Every updater refuses entries outside its folder, and checks CRCs or the SHA-256. |
 
 ## Kit versions
 
 An app on an older kit moves up by copying its stack's updater file again. Nothing else in the app has to change.
 
-- **1.2** (24 December 2026): Electron only. The swap script now actually starts (kit 1 and 1.1 started it with no console, so nothing was ever installed). The unzip works when the app was started from PowerShell 7 (CI's test, or a pwsh window), and a failed unzip or launch shows its real error. Only `electron/app-updater.js` changed.
+- **1.2** (24 December 2026): Electron only. The swap script now actually starts (kit 1 and 1.1 started it with no console, so nothing was ever installed). The unzip works when the app was started from PowerShell 7 (CI's test, or a pwsh window), and a failed unzip or launch shows its real error. Only `electron/app-updater.js` changed. This file now also says, for every stack, to quit only once the install has started, and to show the error otherwise. That's app code, so an app that already quits on a failed install should change.
 - **1.1** (24 December 2026): the tidy-up leaves a download in progress alone, and a release without this device's file isn't offered. Only the updater files changed; `apply-update.ps1` and `test-update.ps1` are still kit 1.
 - **1** (December 2026): the first version.
 
@@ -166,7 +168,7 @@ An app on an older kit moves up by copying its stack's updater file again. Nothi
   ```
 
   `appVersion` comes from `--dart-define=<APP>_VERSION` in CI.
-- **UI:** [flutter/update_ui_example.dart](flutter/update_ui_example.dart) is Docket's. Copy the flow, built with the app's own widgets: `check()`, `download(onProgress:)` inside a job, `install(restart: true)` then quit, or Android `install()`.
+- **UI:** [flutter/update_ui_example.dart](flutter/update_ui_example.dart) is Docket's. Copy the flow, built with the app's own widgets: `check()`, `download(onProgress:)` inside a job, `install(restart: true)` then quit only if it returned true, or Android `install()`.
 - **Android:** copy [flutter/MainActivity.kt](flutter/MainActivity.kt) (the comments at the top list the manifest permission, the FileProvider, `res/xml/update_files.xml` and the Gradle line).
 - **`--quit`:** see Docket's `main.dart`. A second start sends `quit` instead of `show` over the loopback socket. With nothing running, it closes its own server and exits.
 - **Test hooks:** see Docket's `main.dart` (`_runUpdateSelftest`).
@@ -174,7 +176,7 @@ An app on an older kit moves up by copying its stack's updater file again. Nothi
 ### Python, PySide6 + PyInstaller (Media Toolbox, Gekko, others)
 
 - Copy [python/app_updater.py](python/app_updater.py). Add `truststore` and `certifi` to requirements. Media Toolbox's `net.py` can then go, because this file includes the same certificate fallback.
-- Run `check()` and `download()` as jobs. Then `install(restart=True)` and quit normally. Run `finish_on_start()` a minute after start-up.
+- Run `check()` and `download()` as jobs. Then `install(restart=True)` and quit normally. If it raises `UpdateError`, show the message and stay open. Run `finish_on_start()` a minute after start-up.
 - **Media Toolbox already updates itself** by swapping its single `MediaToolbox.exe`. Moving it to the kit means:
   - the release zip gets `app-info.json` and `apply-update.ps1`;
   - `updater.py` / `update_ui.py` call `app_updater` instead;
@@ -185,14 +187,14 @@ An app on an older kit moves up by copying its stack's updater file again. Nothi
 ### .NET / WPF (Ginkgo, Kestrel)
 
 - Copy [csharp/AppUpdater.cs](csharp/AppUpdater.cs). It's plain .NET 8+ with no packages, and safe for trimming and AOT (it uses `JsonDocument`).
-- `CheckAsync`, then `DownloadAsync(release, progress, token)`, then `Install(restart: true)` and `Application.Current.Shutdown()`. Run `FinishOnStart()` a minute after start-up.
+- `CheckAsync`, then `DownloadAsync(release, progress, token)`, then `Install(restart: true)` and `Application.Current.Shutdown()`. If it throws, show the message and stay open. Run `FinishOnStart()` a minute after start-up.
 - **`--quit`:** the app's single-instance pipe sends "quit", and the running copy calls its normal shutdown.
 
 ### Electron (Waifu2x Batch, Image Seek, Lens Library)
 
 - Copy [electron/app-updater.js](electron/app-updater.js) into the main process. It has no npm dependencies: Node's `https`, plus Windows' own `Expand-Archive` to unzip.
 - Send `status()` to the window over IPC for the progress display.
-- `install({ restart: true, processNames: ['Image Seek'] })`, then `app.quit()`.
+- `install({ restart: true, processNames: ['Image Seek'] })`, then `app.quit()`. If it throws, send the message to the window and don't quit.
 - Put `"processNames": ["<Product Name>"]` in app-info.json: a portable build runs from `%TEMP%`.
 - Or ship electron-builder's unpacked folder (`--win dir`, `dist/win-unpacked`) as `App\`, as Waifu2x Batch does: it runs from `App\`, starts faster, and needs no `processNames`.
 - **`--quit`:** in the `second-instance` handler, if the arguments include `--quit`, call `app.quit()`. The second instance itself exits because it didn't get the lock.
