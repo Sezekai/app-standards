@@ -142,13 +142,14 @@ next start: "Updated to X"; a minute later, tidy up
 | The new version was put back because the app crashed while exiting: Dart's `exit()` runs the shutdown code of the libraries it loaded | Vesper 1.8.0 CI | The app's own job: in a Flutter app on Windows, end every path (`--quit`, a second start, the test hooks) with `TerminateProcess`, not `exit()` (`WinScreen.terminate` in Vesper). |
 | Electron portable apps run from `%TEMP%`, so "nothing runs from App" looked true while the app was open | — | `processNames` in app-info.json. |
 | Electron's update said "the download has no app-info.json": started from PowerShell 7 (CI's test, or a pwsh window), the app passed on PowerShell 7's module path, so Windows PowerShell's `Expand-Archive` loaded the wrong Archive module, unpacked nothing and still exited 0 | Waifu2x Batch 0.6.0 CI | Electron: the unzip starts Windows PowerShell without `PSModulePath`, with `$ErrorActionPreference = 'Stop'`, and fails on any error output (kit 1.2). |
+| Electron's install never ran the swap script: Node's `detached: true` starts PowerShell with no console (the same silent failure as Dart's detached mode), and a child that isn't detached is killed with the app by libuv's job object | Waifu2x Batch 0.6.0 CI | Electron: a short PowerShell, started normally with a hidden console, launches the script with `Start-Process`, which outlives the app (kit 1.2). |
 | Zip entries with `..` could write outside the folder | — | Every updater refuses entries outside its folder, and checks CRCs or the SHA-256. |
 
 ## Kit versions
 
 An app on an older kit moves up by copying its stack's updater file again. Nothing else in the app has to change.
 
-- **1.2** (24 December 2026): Electron only. The unzip works when the app was started from PowerShell 7 (CI's test, or a pwsh window), and a failed unzip shows its real error. Only `electron/app-updater.js` changed.
+- **1.2** (24 December 2026): Electron only. The swap script now actually starts (kit 1 and 1.1 started it with no console, so nothing was ever installed). The unzip works when the app was started from PowerShell 7 (CI's test, or a pwsh window), and a failed unzip or launch shows its real error. Only `electron/app-updater.js` changed.
 - **1.1** (24 December 2026): the tidy-up leaves a download in progress alone, and a release without this device's file isn't offered. Only the updater files changed; `apply-update.ps1` and `test-update.ps1` are still kit 1.
 - **1** (December 2026): the first version.
 
