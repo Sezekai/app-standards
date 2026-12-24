@@ -1,4 +1,4 @@
-// app-updater.js: updates an Electron app from inside it (Windows). Kit 1.1, see updates/UPDATES.md.
+// app-updater.js: updates an Electron app from inside it (Windows). Kit 1.2, see updates/UPDATES.md.
 //
 // Copy this file into the app's main process unchanged; everything app-specific goes in the config.
 // No npm packages: downloads with Node's https, unzips with Windows' own PowerShell (Expand-Archive).

@@ -1,4 +1,4 @@
-# Updates from inside the app, and from Tether (kit 1.1)
+# Updates from inside the app, and from Tether (kit 1.2)
 
 Every app updates itself: when there's a newer version, **Update** downloads it, checks it, swaps it in and reopens the app. The owner never unzips anything. **Tether** can do the same from the phone for any app that follows this file, with no per-app work in Tether.
 
@@ -141,13 +141,14 @@ next start: "Updated to X"; a minute later, tidy up
 | The phone was offered a release whose APK wasn't on it yet (its build had failed and was run again), and pressing Update then failed | Found in Vesper (its 1.7.5 release) | A release without this device's file isn't "newer" yet (kit 1.1). |
 | The new version was put back because the app crashed while exiting: Dart's `exit()` runs the shutdown code of the libraries it loaded | Vesper 1.8.0 CI | The app's own job: in a Flutter app on Windows, end every path (`--quit`, a second start, the test hooks) with `TerminateProcess`, not `exit()` (`WinScreen.terminate` in Vesper). |
 | Electron portable apps run from `%TEMP%`, so "nothing runs from App" looked true while the app was open | — | `processNames` in app-info.json. |
-| Electron's update said "the download has no app-info.json": started from PowerShell 7 (CI's test, or a pwsh window), the app passed on PowerShell 7's module path, so Windows PowerShell's `Expand-Archive` loaded the wrong Archive module, unpacked nothing and still exited 0 | Waifu2x Batch 0.6.0 CI | Electron: the unzip starts Windows PowerShell without `PSModulePath`, with `$ErrorActionPreference = 'Stop'`, and fails on any error output. |
+| Electron's update said "the download has no app-info.json": started from PowerShell 7 (CI's test, or a pwsh window), the app passed on PowerShell 7's module path, so Windows PowerShell's `Expand-Archive` loaded the wrong Archive module, unpacked nothing and still exited 0 | Waifu2x Batch 0.6.0 CI | Electron: the unzip starts Windows PowerShell without `PSModulePath`, with `$ErrorActionPreference = 'Stop'`, and fails on any error output (kit 1.2). |
 | Zip entries with `..` could write outside the folder | — | Every updater refuses entries outside its folder, and checks CRCs or the SHA-256. |
 
 ## Kit versions
 
 An app on an older kit moves up by copying its stack's updater file again. Nothing else in the app has to change.
 
+- **1.2** (24 December 2026): Electron only. The unzip works when the app was started from PowerShell 7 (CI's test, or a pwsh window), and a failed unzip shows its real error. Only `electron/app-updater.js` changed.
 - **1.1** (24 December 2026): the tidy-up leaves a download in progress alone, and a release without this device's file isn't offered. Only the updater files changed; `apply-update.ps1` and `test-update.ps1` are still kit 1.
 - **1** (December 2026): the first version.
 
