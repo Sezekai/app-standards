@@ -1,4 +1,4 @@
-# Updates from inside the app, and from Tether (kit 1)
+# Updates from inside the app, and from Tether (kit 1.1)
 
 Every app updates itself: when there's a newer version, **Update** downloads it, checks it, swaps it in and reopens the app. The owner never unzips anything. **Tether** can do the same from the phone for any app that follows this file, with no per-app work in Tether.
 
@@ -81,14 +81,14 @@ The release workflow writes it. Tether finds it beside the program it launches, 
 ### 5. The in-app updater
 
 - Copy the file for the app's stack (below) unchanged. The UI is the app's own, and it must give the owner the experience listed above.
-- **Check:** a few seconds after start-up, then twice a day while it runs.
+- **Check:** a few seconds after start-up, then twice a day while it runs. A newer release counts only once it has this device's file, so an update that can't be downloaded yet is never offered (the kit's `available` / `newer` already says so).
 - **Ask before downloading:** show the version, size and the first lines of the release notes (STANDARDS.md "Nothing downloaded without asking").
 - **Progress:** the full display, run as a job in the app's queue so the status bar shows it too. There's always a Stop.
 - **Before quitting to install,** let running jobs finish or stop them the normal way, then quit normally so everything is saved.
 - **Report on the next start:**
   - "Updated to X" when this version is newer than the last one that ran (store `lastVersion` in settings).
   - The script's message if `.update\result.json` says it failed.
-- **About a minute after start-up**, tidy up: remove `App.old*`, `App.failed` and `.update` (keep `update.log`). Waiting a minute matters, because the script may still need `App.old` to put the old version back.
+- **About a minute after start-up**, tidy up: remove `App.old*`, `App.failed` and `.update` (keep `update.log`). Waiting a minute matters, because the script may still need `App.old` to put the old version back. The kit leaves `.update` alone while an update is downloading or waiting to be installed, and tidies it next time.
 - These old program folders are the app's own replaced files, not the owner's, so they're deleted rather than sent to the Recycle Bin.
 
 ### 6. Test hooks and the CI test
@@ -137,8 +137,18 @@ next start: "Updated to X"; a minute later, tidy up
 | Closing an app's window only hid it in the tray, so the swap would wait forever | Docket and Tether | `--quit` (rule 4). The script waits at most 90 seconds, then changes nothing. Tether ends an app only with Force update. |
 | Running the script from inside the folder it moves (the working directory or the script file locks it) | — | Run a copy from `.update\`, with the working directory set to the App folder's parent. |
 | Tidying up at start-up deleted `App.old` while the script still needed it to roll back | — | Tidy up a minute after start-up, not straight away. |
+| Tidying up a minute after start-up also emptied `.update`, so an update started in that first minute lost its download | Found in Vesper 1.8.0, before release | `finishOnStart` skips `.update` while an update is downloading or ready (kit 1.1). |
+| The phone was offered a release whose APK wasn't on it yet (its build had failed and was run again), and pressing Update then failed | Found in Vesper (its 1.7.5 release) | A release without this device's file isn't "newer" yet (kit 1.1). |
+| The new version was put back because the app crashed while exiting: Dart's `exit()` runs the shutdown code of the libraries it loaded | Vesper 1.8.0 CI | The app's own job: in a Flutter app on Windows, end every path (`--quit`, a second start, the test hooks) with `TerminateProcess`, not `exit()` (`WinScreen.terminate` in Vesper). |
 | Electron portable apps run from `%TEMP%`, so "nothing runs from App" looked true while the app was open | — | `processNames` in app-info.json. |
 | Zip entries with `..` could write outside the folder | — | Every updater refuses entries outside its folder, and checks CRCs or the SHA-256. |
+
+## Kit versions
+
+An app on an older kit moves up by copying its stack's updater file again. Nothing else in the app has to change.
+
+- **1.1** (24 December 2026): the tidy-up leaves a download in progress alone, and a release without this device's file isn't offered. Only the updater files changed; `apply-update.ps1` and `test-update.ps1` are still kit 1.
+- **1** (December 2026): the first version.
 
 ## Per stack
 

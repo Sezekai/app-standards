@@ -1,4 +1,4 @@
-// app-updater.js: updates an Electron app from inside it (Windows). Kit 1, see updates/UPDATES.md.
+// app-updater.js: updates an Electron app from inside it (Windows). Kit 1.1, see updates/UPDATES.md.
 //
 // Copy this file into the app's main process unchanged; everything app-specific goes in the config.
 // No npm packages: downloads with Node's https, unzips with Windows' own PowerShell (Expand-Archive).
@@ -54,6 +54,7 @@ class AppUpdater {
     this.work = path.join(path.dirname(this.appFolder), '.update');
     this.powershell = process.env.APP_UPDATER_POWERSHELL || 'powershell.exe';
     this.readyVersion = null;
+    this.busy = false; // downloading, checking or unpacking
     this.progress = { received: 0, total: 0, started: 0, samples: [] };
     this.cancelled = false;
   }
@@ -90,7 +91,9 @@ class AppUpdater {
     const r = { version: String(j.tag_name || '').replace(/^[vV]/, ''), page: j.html_url || '', notes: String(j.body || '').trim(),
       asset: a ? a.name : '', url: a ? a.browser_download_url : '', size: a ? a.size || 0 : 0,
       sha256: digest.startsWith('sha256:') ? digest.slice(7).toLowerCase() : null };
-    r.newer = newer(r.version, this.cfg.current);
+    // Newer than this copy, and its Windows file is there to download.
+    r.newer = !!r.url && newer(r.version, this.cfg.current);
+    if (!r.url && newer(r.version, this.cfg.current)) this.cfg.log(`${this.cfg.appName} ${r.version} is out, but its Windows file isn't there yet.`);
     this.cfg.log(`Newest ${this.cfg.appName}: ${r.version} (this is ${this.cfg.current}).`);
     return r;
   }
@@ -103,6 +106,12 @@ class AppUpdater {
     if (why) throw new Error(why);
     if (!r.url) throw new Error(`Release ${r.version} has no Windows download.`);
     this.cancelled = false;
+    this.busy = true;
+    this.readyVersion = null;
+    try { await this._download(r, onProgress); } finally { this.busy = false; }
+  }
+
+  async _download(r, onProgress) {
     fs.rmSync(this.work, { recursive: true, force: true }); // the app's own working folder from an earlier try
     fs.mkdirSync(this.work, { recursive: true });
     const file = path.join(this.work, r.asset);
@@ -192,14 +201,15 @@ class AppUpdater {
   }
 
   /** About a minute after start-up: tidies App.old / App.failed and .update (keeping update.log), and returns
-   *  {ok, message} for the last update started from here, or null. */
+   *  {ok, message} for the last update started from here, or null. Leaves .update alone while an update is
+   *  downloading or waiting to be installed: it's tidied next time instead. */
   finishOnStart() {
     try {
       const parent = path.dirname(this.appFolder), app = path.basename(this.appFolder);
       for (const n of fs.readdirSync(parent)) {
         if (n === `${app}.failed` || n === `${app}.old` || n.startsWith(`${app}.old-`)) fs.rmSync(path.join(parent, n), { recursive: true, force: true });
       }
-      if (!fs.existsSync(this.work)) return null;
+      if (this.busy || this.readyVersion || !fs.existsSync(this.work)) return null;
       let out = null;
       const res = path.join(this.work, 'result.json');
       if (fs.existsSync(res)) {
